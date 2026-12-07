@@ -50,6 +50,10 @@
             <p>{{ block.settings.note }}</p>
           {%- endif -%}
 
+          {%- if block.settings.status != blank -%}
+            <p class="colourway-status">{{ block.settings.status }}</p>
+          {%- endif -%}
+
           {%- if target_url != blank -%}</a>{%- endif -%}
         </article>
       {%- endfor -%}
@@ -91,6 +95,7 @@
         { "type": "text", "id": "image_alt", "label": "Photo description (accessibility)" },
         { "type": "text", "id": "name", "label": "Colour name", "default": "First Light" },
         { "type": "text", "id": "note", "label": "Short description", "default": "Warm taupe" },
+        { "type": "text", "id": "status", "label": "Stock note", "info": "Optional, e.g. Sold out. Restocking end of December." },
         {
           "type": "text",
           "id": "variant_handle",
@@ -112,3 +117,12 @@
   ]
 }
 {% endschema %}
+
+{% style %}
+  .colourway-status {
+    margin-top: .35rem;
+    font-size: .72rem;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+  }
+{% endstyle %}

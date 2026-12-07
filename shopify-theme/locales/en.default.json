@@ -46,6 +46,7 @@
     "tax_note": "Taxes and shipping calculated at checkout.",
     "view_image": "View image {{ number }}",
     "ships_property": "Ships",
+    "ready_to_ship": "Ready to ship",
     "preorder_terms": "I understand this is a pre-order and my bag ships in {{ date }}. I can cancel for a full refund any time before it ships.",
     "save_percent": "Save {{ percent }}%",
     "play_video": "Play video",

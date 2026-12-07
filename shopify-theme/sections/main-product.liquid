@@ -185,6 +185,91 @@
         {%- endfor -%}
       {%- endunless -%}
 
+      {%- comment -%}
+        Stock notes. Both follow the real stock, per colour:
+        - Restock note: for the colours named in "Colours with a note"
+          (comma separated), shown only once that colour is at 0 or below,
+          so it can stay switched on while the last bags are still selling.
+        - Low-stock note: shown while a tracked colour has between 1 and
+          the threshold left.
+      {%- endcomment -%}
+      {%- liquid
+        assign low_threshold = section.settings.low_stock_threshold | default: 3
+        assign note_colours = section.settings.colour_note_colour | split: ','
+        assign colour_note_on = false
+        if section.settings.colour_note != blank and colour_chosen and variant.inventory_quantity <= 0
+          for opt in variant.options
+            for c in note_colours
+              assign c_clean = c | strip
+              if opt == c_clean
+                assign colour_note_on = true
+              endif
+            endfor
+          endfor
+        endif
+        assign low_note_text = ''
+        if colour_chosen and variant.inventory_management == 'shopify' and variant.inventory_quantity > 0 and variant.inventory_quantity <= low_threshold
+          if variant.inventory_quantity == 1
+            assign low_note_text = section.settings.low_stock_one
+          else
+            assign low_note_text = section.settings.low_stock_few | replace: '[count]', variant.inventory_quantity
+          endif
+        endif
+      -%}
+      {%- if section.settings.colour_note != blank and section.settings.colour_note_colour != blank -%}
+        <div
+          class="preorder-note colour-note"
+          data-colour-note
+          role="status"
+          {% unless colour_note_on %}hidden{% endunless %}>
+          {{ section.settings.colour_note }}
+        </div>
+      {%- endif -%}
+      {%- if section.settings.low_stock_one != blank -%}
+        <p class="low-stock-note" data-low-stock-note role="status" {% if low_note_text == blank %}hidden{% endif %}>{{ low_note_text }}</p>
+      {%- endif -%}
+      <script type="application/json" data-stock-json>
+        {
+          {%- for v in product.variants -%}
+            "{{ v.id }}": {"qty": {{ v.inventory_quantity | default: 0 }}, "tracked": {% if v.inventory_management == 'shopify' %}true{% else %}false{% endif %}}{% unless forloop.last %},{% endunless %}
+          {%- endfor -%}
+        }
+      </script>
+      <script>
+        (function () {
+          var idInput = document.querySelector('[data-variant-id]');
+          var dataEl = document.querySelector('[data-stock-json]');
+          if (!idInput || !dataEl) return;
+          var stock = {};
+          try { stock = JSON.parse(dataEl.textContent); } catch (e) { return; }
+          var colourNote = document.querySelector('[data-colour-note]');
+          var lowNote = document.querySelector('[data-low-stock-note]');
+          var noteColours = {{ section.settings.colour_note_colour | default: '' | json }}.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+          var threshold = {{ low_threshold | json }};
+          var one = {{ section.settings.low_stock_one | default: '' | json }};
+          var few = {{ section.settings.low_stock_few | default: '' | json }};
+          function sync() {
+            var checked = Array.prototype.map.call(document.querySelectorAll('[data-option-input]:checked'), function (i) { return i.value; });
+            var s = checked.length ? stock[idInput.value] : null;
+            if (colourNote) {
+              var named = checked.some(function (v) { return noteColours.indexOf(v) !== -1; });
+              colourNote.hidden = !(s && named && s.qty <= 0);
+            }
+            if (lowNote) {
+              if (s && s.tracked && s.qty > 0 && s.qty <= threshold) {
+                lowNote.textContent = s.qty === 1 ? one : (few ? few.replace('[count]', s.qty) : one);
+                lowNote.hidden = false;
+              } else {
+                lowNote.hidden = true;
+              }
+            }
+          }
+          document.querySelectorAll('[data-option-input]').forEach(function (i) {
+            i.addEventListener('change', function () { setTimeout(sync, 0); });
+          });
+        })();
+      </script>
+
       {%- comment -%} Colour first, then the pre-order terms, then quantity and the button. {%- endcomment -%}
       {%- if is_preorder and section.settings.preorder_note != blank -%}
         <div class="preorder-note">{{ section.settings.preorder_note }}</div>
@@ -255,11 +340,27 @@
       "default": "November 2026"
     },
     {
+      "type": "text",
+      "id": "colour_note_colour",
+      "label": "Colours with a restock note",
+      "info": "Exact colour names, separated by commas, e.g. First Light, High Noon. The note shows only once that colour has sold out."
+    },
+    {
+      "type": "richtext",
+      "id": "colour_note",
+      "label": "Note for that colour",
+      "info": "Shown under the colours when a shopper picks it."
+    },
+    {
       "type": "richtext",
       "id": "preorder_note",
       "label": "Pre-order notice",
       "default": "<p><strong>This is a pre-order.</strong> Your card is charged today to reserve your bag, and we ship as soon as stock arrives. You can cancel for a full refund any time before it ships.</p>"
-    }
+    },
+    {"type": "header", "content": "Low stock"},
+    {"type": "range", "id": "low_stock_threshold", "label": "Show the note at this many left or fewer", "min": 1, "max": 10, "step": 1, "default": 3, "info": "Only for colours that stop selling at zero. Hides itself once a colour sells out."},
+    {"type": "text", "id": "low_stock_one", "label": "Note when one is left", "default": "Only one left in this colour."},
+    {"type": "text", "id": "low_stock_few", "label": "Note when a few are left", "info": "[count] becomes the number left.", "default": "Only [count] left in this colour."}
   ],
   "blocks": [
     {
